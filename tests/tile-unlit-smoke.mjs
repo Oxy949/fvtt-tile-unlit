@@ -374,9 +374,11 @@ assert.equal(overlay.children[0].filters[0], coverFilter, "the common particle s
 
 coverMesh.alpha = 0.5;
 coverMesh.unoccludedAlpha = 0.4;
+const repeatedOcclusionFilters = unlitSprite.filters;
 runTicker();
 assert.equal(unlitSprite.filters[0], coverFilter, "mask filters are reused between frames");
 assert.equal(coverFilter.uniforms.maskAlpha, 0.2, "mask coverage follows live fade and tile opacity");
+assert.equal(unlitSprite.filters, repeatedOcclusionFilters, "unchanged occlusion filter arrays are not replaced between frames");
 
 cover.isVisible = false;
 runTicker();

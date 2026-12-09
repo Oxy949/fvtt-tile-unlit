@@ -1,5 +1,17 @@
 import { TileWeatherSelectionFilter } from "./weather-pass.js";
 
+function setFiltersIfChanged(target, filters) {
+  if (!target || target.destroyed) return;
+  const current = target.filters ?? [];
+  const next = filters?.length ? filters : null;
+  if (!next) {
+    if (current.length) target.filters = null;
+    return;
+  }
+  if (current.length === next.length && current.every((filter, index) => filter === next[index])) return;
+  target.filters = next;
+}
+
 /** Resolve the native blend without flattening SCREEN/ADD particles as NORMAL. */
 export function fxOutputBlendMode(target, ignored = new Set()) {
   const last = (target.filters ?? []).filter(filter => filter && filter.enabled !== false && !ignored.has(filter)).at(-1);
@@ -91,7 +103,7 @@ export class FXMasterWeatherPass {
     if (this.filteredRoot && this.filteredRoot !== options.root) this._releaseUnlitFilter();
     this.filteredRoot = options.root;
     const filters = (options.root.filters ?? []).filter(filter => filter !== this.unlitFilter);
-    options.root.filters = [...filters, this.unlitFilter];
+    setFiltersIfChanged(options.root, [...filters, this.unlitFilter]);
   }
 
   _watchCompositor(compositor) {
@@ -169,7 +181,7 @@ export class FXMasterWeatherPass {
       filter.uniforms.screenDimensions[0] = renderer.screen.width;
       filter.uniforms.screenDimensions[1] = renderer.screen.height;
       filter.blendMode = blendMode;
-      target.filters = [...native, filter];
+      setFiltersIfChanged(target, [...native, filter]);
     }
   }
 

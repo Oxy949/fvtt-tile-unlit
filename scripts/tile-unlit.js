@@ -10,6 +10,18 @@ const TEMPLATE_PATH = `modules/${MODULE_ID}/templates/tile-unlit.hbs`;
 
 let tileConfigTemplatePromise = null;
 
+function setFiltersIfChanged(target, filters) {
+  if (!target || target.destroyed) return;
+  const current = target.filters ?? [];
+  const next = filters?.length ? filters : null;
+  if (!next) {
+    if (current.length) target.filters = null;
+    return;
+  }
+  if (current.length === next.length && current.every((filter, index) => filter === next[index])) return;
+  target.filters = next;
+}
+
 // TileConfig V14 renders edits through a temporary preview Placeable. Keep
 // track of the active sheet and its current custom control values so our pass
 // follows the preview instead of letting Foundry draw a normally-lit clone.
@@ -590,16 +602,16 @@ class TileUnlitPass {
         filter.destroy();
       }
       const filters = [...entry.occlusionFilters.values()];
-      entry.sprite.filters = filters.length ? filters : null;
+      setFiltersIfChanged(entry.sprite, filters);
       entry.groupedParticleMask = particleBlendMode !== null;
       if (entry.groupedParticleMask) {
         // Fade a common particle stack once, so overlapping sources do not
         // compound the slider value. Preserve its native output blend mode.
         entry.weatherMaskFilter.blendMode = particleBlendMode;
-        entry.weatherOverlay.filters = [...filters, entry.weatherMaskFilter];
+        setFiltersIfChanged(entry.weatherOverlay, [...filters, entry.weatherMaskFilter]);
         entry.weatherOverlay.filterArea = row.bounds ?? canvas.app.renderer.screen;
       } else {
-        entry.weatherOverlay.filters = null;
+        setFiltersIfChanged(entry.weatherOverlay, null);
         entry.weatherOverlay.filterArea = null;
       }
     }

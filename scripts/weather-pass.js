@@ -1,3 +1,15 @@
+function setFiltersIfChanged(target, filters) {
+  if (!target || target.destroyed) return;
+  const current = target.filters ?? [];
+  const next = filters?.length ? filters : null;
+  if (!next) {
+    if (current.length) target.filters = null;
+    return;
+  }
+  if (current.length === next.length && current.every((filter, index) => filter === next[index])) return;
+  target.filters = next;
+}
+
 /** A screen-space mask which keeps the weather's original output blend mode. */
 export class TileWeatherSelectionFilter extends PIXI.Filter {
   constructor(texture, blendMode, weatherStrength = false) {
@@ -174,7 +186,7 @@ export class TileWeatherPass {
       filter.uniforms.screenDimensions[1] = renderer.screen.height;
       filter.blendMode = blendMode;
       const filters = (target.filters ?? []).filter(candidate => candidate !== filter);
-      target.filters = [...filters, filter];
+      setFiltersIfChanged(target, [...filters, filter]);
     }
   }
 
