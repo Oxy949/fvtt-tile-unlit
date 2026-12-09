@@ -46,6 +46,7 @@ export class TileWeatherSelectionFilter extends PIXI.Filter {
 export class TileWeatherPass {
   constructor() {
     this.texture = null;
+    this.backTexture = null;
     this.masks = new Map();
     this.bindings = new Map();
     this.maskRoot = null;
@@ -73,9 +74,12 @@ export class TileWeatherPass {
     const { width, height } = renderer.screen;
     const resolution = renderer.resolution ?? 1;
     let dirty = false;
-    if (!this.texture || this.texture.width !== width || this.texture.height !== height
-      || this.texture.baseTexture.resolution !== resolution) {
+    const textureNeedsResize = !this.texture || this.texture.width !== width
+      || this.texture.height !== height || this.texture.baseTexture.resolution !== resolution;
+    if (textureNeedsResize) {
       this.texture?.destroy(true);
+      this.backTexture?.destroy(true);
+      this.backTexture = null;
       this.texture = PIXI.RenderTexture.create({ width, height, resolution });
       dirty = true;
     }
@@ -135,12 +139,29 @@ export class TileWeatherPass {
     this._cameraState = cameraState;
     // Stationary tiles reuse the mask. Movement, fades, camera changes, video
     // texture updates, and resize rebuild it before the main canvas frame.
+    // Rebuild a secondary render texture and swap it in after rendering, so
+    // a weather filter never observes a partially rebuilt mask during panning
+    // or camera zoom.
     if (dirty) {
+      if (!textureNeedsResize) {
+        if (!this.backTexture || this.backTexture.width !== width
+          || this.backTexture.height !== height
+          || this.backTexture.baseTexture.resolution !== resolution) {
+          this.backTexture?.destroy(true);
+          this.backTexture = PIXI.RenderTexture.create({ width, height, resolution });
+        }
+      }
+      const renderTexture = textureNeedsResize ? this.texture : this.backTexture;
       renderer.render(this.maskRoot, {
-        renderTexture: this.texture,
+        renderTexture,
         clear: true,
         transform: camera
       });
+      if (!textureNeedsResize) {
+        const previousTexture = this.texture;
+        this.texture = this.backTexture;
+        this.backTexture = previousTexture;
+      }
     }
     this.hasSelection = true;
     if (hasCoreWeather) this._syncBindings(weather, renderer);
@@ -232,6 +253,8 @@ export class TileWeatherPass {
     this.maskRoot = null;
     this.texture?.destroy(true);
     this.texture = null;
+    this.backTexture?.destroy(true);
+    this.backTexture = null;
     this.hasReplay = false;
     this._cameraState = null;
     this.hasSelection = false;

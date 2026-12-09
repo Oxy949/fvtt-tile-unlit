@@ -469,6 +469,7 @@ const copyMaskState = (visual, sprite) => { sprite.alpha = visual.mesh.alpha; };
 weatherPass.sync([row], copyMaskState);
 assert.equal(canvas.weather.weatherEffects.filters, null, "normal lighting with weather enabled needs no compositor");
 row.ignoreWeather = 1;
+canvas.stage = { worldTransform: { a: 1, b: 0, c: 0, d: 1, tx: 0, ty: 0 } };
 weatherPass.sync([row], copyMaskState);
 const initialSelectionRenders = selectionRenders;
 weatherPass.sync([row], copyMaskState);
@@ -476,6 +477,11 @@ assert.equal(selectionRenders, initialSelectionRenders, "stationary tiles reuse 
 mesh.position.x += 1;
 weatherPass.sync([row], copyMaskState);
 assert.equal(selectionRenders, initialSelectionRenders + 1, "moving a tile rebuilds its weather selection mask");
+assert.ok(weatherPass.backTexture, "camera movement rebuilds through a secondary selection texture");
+const cameraSelectionRenders = selectionRenders;
+canvas.stage.worldTransform.tx = 32;
+weatherPass.sync([row], copyMaskState);
+assert.equal(selectionRenders, cameraSelectionRenders + 1, "panning rebuilds the weather selection through the secondary texture");
 assert.equal(weatherPass.hasReplay, false, "ignoring weather at lighting strength zero does not replay weather");
 assert.deepEqual(weatherPass.masks.get(tile.id).filter.uniforms.channels, [1, 0, 1],
   "ignoring weather at lighting strength zero masks the original weather");
